@@ -10,23 +10,51 @@ import (
 	"github.com/zclconf/go-cty/cty"
 )
 
+// ExpandOption configures [Expand].
+type ExpandOption func(*expandSettings)
+
+type expandSettings struct {
+	// nestedBlocks controls whether Expand recursively expands if/for inside
+	// ordinary nested blocks (resource bodies, etc.). Default true.
+	nestedBlocks bool
+}
+
+// ExpandNestedBlocks controls recursive expansion into nested block bodies.
+//
+// Use false when expanding a module/file root at load time so that if/for
+// inside resource/data/module bodies remain for later evaluation-time Expand.
+// Root-level if/for (and if/for nested directly under those root control
+// blocks) are still expanded.
+func ExpandNestedBlocks(enabled bool) ExpandOption {
+	return func(s *expandSettings) {
+		s.nestedBlocks = enabled
+	}
+}
+
 // Expand evaluates native if/for blocks in body and returns a new body with
 // those constructs flattened into ordinary attributes and nested blocks.
 //
-// Nested block bodies are expanded recursively. Non-*hclsyntax.Body values are
-// returned unchanged.
+// By default, nested block bodies are expanded recursively. Pass
+// [ExpandNestedBlocks](false) to expand only this body's if/for (and control
+// blocks nested under those), leaving ordinary child block bodies untouched.
+//
+// Non-*hclsyntax.Body values are returned unchanged.
 //
 // Callers that decode configuration with Content/PartialContent should Expand
 // first; otherwise leftover if/for blocks are reported as errors.
-func Expand(body hcl.Body, ctx *hcl.EvalContext) (hcl.Body, hcl.Diagnostics) {
+func Expand(body hcl.Body, ctx *hcl.EvalContext, opts ...ExpandOption) (hcl.Body, hcl.Diagnostics) {
 	native, ok := body.(*Body)
 	if !ok {
 		return body, nil
 	}
-	return expandNativeBody(native, ctx)
+	settings := expandSettings{nestedBlocks: true}
+	for _, opt := range opts {
+		opt(&settings)
+	}
+	return expandNativeBody(native, ctx, settings)
 }
 
-func expandNativeBody(b *Body, ctx *hcl.EvalContext) (*Body, hcl.Diagnostics) {
+func expandNativeBody(b *Body, ctx *hcl.EvalContext, settings expandSettings) (*Body, hcl.Diagnostics) {
 	var diags hcl.Diagnostics
 
 	attrs := make(Attributes, len(b.Attributes))
@@ -36,10 +64,12 @@ func expandNativeBody(b *Body, ctx *hcl.EvalContext) (*Body, hcl.Diagnostics) {
 
 	blocks := make(Blocks, 0, len(b.Blocks))
 	for _, block := range b.Blocks {
-		newBody, bodyDiags := expandNativeBody(block.Body, ctx)
-		diags = append(diags, bodyDiags...)
 		nb := *block
-		nb.Body = newBody
+		if settings.nestedBlocks {
+			newBody, bodyDiags := expandNativeBody(block.Body, ctx, settings)
+			diags = append(diags, bodyDiags...)
+			nb.Body = newBody
+		}
 		blocks = append(blocks, &nb)
 	}
 
@@ -49,13 +79,13 @@ func expandNativeBody(b *Body, ctx *hcl.EvalContext) (*Body, hcl.Diagnostics) {
 		if selected == nil {
 			continue
 		}
-		expanded, expDiags := expandNativeBody(selected, ctx)
+		expanded, expDiags := expandNativeBody(selected, ctx, settings)
 		diags = append(diags, expDiags...)
 		attrs, blocks, diags = mergeExpandedBody(attrs, blocks, expanded, diags)
 	}
 
 	for _, fb := range b.ForBlocks {
-		iterAttrs, iterBlocks, iterDiags := expandForBlock(fb, ctx)
+		iterAttrs, iterBlocks, iterDiags := expandForBlock(fb, ctx, settings)
 		diags = append(diags, iterDiags...)
 		attrs, blocks, diags = mergeExpandedBody(attrs, blocks, &Body{
 			Attributes: iterAttrs,
@@ -130,7 +160,7 @@ func selectIfBranch(ib *IfBlock, ctx *hcl.EvalContext) (*Body, hcl.Diagnostics) 
 	return nil, diags
 }
 
-func expandForBlock(fb *ForBlock, ctx *hcl.EvalContext) (Attributes, Blocks, hcl.Diagnostics) {
+func expandForBlock(fb *ForBlock, ctx *hcl.EvalContext, settings expandSettings) (Attributes, Blocks, hcl.Diagnostics) {
 	attrs := make(Attributes)
 	var blocks Blocks
 	var diags hcl.Diagnostics
@@ -190,7 +220,7 @@ func expandForBlock(fb *ForBlock, ctx *hcl.EvalContext) (Attributes, Blocks, hcl
 		}
 		childCtx.Variables[fb.ValVar] = val
 
-		expanded, expDiags := expandNativeBody(fb.Body, childCtx)
+		expanded, expDiags := expandNativeBody(fb.Body, childCtx, settings)
 		diags = append(diags, expDiags...)
 		// Iterator variables exist only for this iteration. Freeze expressions
 		// that may reference them into literals so the expanded body can be

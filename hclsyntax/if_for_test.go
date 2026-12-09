@@ -190,6 +190,38 @@ if var.env == "prod" {
 	}
 }
 
+func TestExpandNestedBlocksOption(t *testing.T) {
+	src := []byte(`
+if true {
+  resource "aws_s3_bucket" "b" {
+    if false {
+      skip = true
+    }
+    bucket = "x"
+  }
+}
+`)
+	file, diags := ParseConfig(src, "test.hop", hcl.Pos{Line: 1, Column: 1})
+	if diags.HasErrors() {
+		t.Fatalf("parse: %s", diags)
+	}
+
+	expanded, expDiags := Expand(file.Body, nil, ExpandNestedBlocks(false))
+	if expDiags.HasErrors() {
+		t.Fatalf("expand: %s", expDiags)
+	}
+	body := expanded.(*Body)
+	if len(body.IfBlocks) != 0 {
+		t.Fatalf("root if should be expanded, still have %d", len(body.IfBlocks))
+	}
+	if len(body.Blocks) != 1 || body.Blocks[0].Type != "resource" {
+		t.Fatalf("expected one resource block, got %#v", body.Blocks)
+	}
+	if len(body.Blocks[0].Body.IfBlocks) != 1 {
+		t.Fatalf("nested if inside resource should remain, got %d", len(body.Blocks[0].Body.IfBlocks))
+	}
+}
+
 func TestExpandForBlock(t *testing.T) {
 	src := []byte(`
 for k, v in var.tags {
