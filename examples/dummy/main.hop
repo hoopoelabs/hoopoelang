@@ -1,0 +1,116 @@
+# HoopoeLang syntax demo matching branch `hoopoelang` implementation.
+#
+# Expression features (no Expand needed):
+#   ??  null coalesce — lazy RHS, null-only
+#   ?.  optional chaining — null receiver short-circuit; missing attrs still error
+#
+# Body features (call hclsyntax.Expand(body, ctx) before Content/decode):
+#   if / else if / else — winning branch attributes/blocks merge into this body
+#   for / for k,v in   — body repeated per element; iterator exprs frozen to literals
+#
+# Block labels stay literal strings. This is valid:
+#   tag "team" { ... }
+# This does NOT evaluate the identifier as an expression label:
+#   resource "aws_s3_bucket" name { ... }  → label is always the text "name"
+
+locals {
+  env     = "prod"
+  region  = null
+  primary = null
+
+  defaults = {
+    region = "us-east-1"
+    size   = "small"
+  }
+
+  # main is null → ?. chains below become null (then ?? can default).
+  waf = {
+    main = null
+  }
+
+  tags = {
+    team = "platform"
+    app  = "hoopoe"
+  }
+
+  items = [
+    { id = "a" },
+    { id = "b" },
+  ]
+}
+
+# --- ?? null coalesce ---
+# null ?? "x" → "x" ; "enabled" ?? "x" → "enabled" ; 0/false are kept (not null).
+output "region" {
+  value = local.region ?? local.defaults.region
+}
+
+output "size" {
+  value = local.primary ?? local.defaults.size ?? "tiny"
+}
+
+# --- ?. optional chaining ---
+# With local.waf.main == null:
+#   local.waf.main?.id            → null
+#   local.waf.main?.id ?? "disabled" → "disabled"
+# ?. does not hide missing attributes on a non-null object.
+output "waf_id" {
+  value = local.waf.main?.id ?? "disabled"
+}
+
+output "nested_port" {
+  value = local.waf.main?.nested.port ?? 0
+}
+
+output "second_tag" {
+  value = local.waf.main?.tags?.[1] ?? "none"
+}
+
+# --- native if / else if / else ---
+# After Expand with local.env == "prod", this body gains:
+#   instance_type = "large"
+#   replicas      = 3
+if local.env == "prod" {
+  instance_type = "large"
+  replicas      = 3
+} else if local.env == "staging" {
+  instance_type = "medium"
+  replicas      = 2
+} else {
+  instance_type = "small"
+  replicas      = 1
+}
+
+# --- native for (top-level) ---
+# After Expand, emits one `tag` block per map entry (labels none).
+# Iterator vars k/v are evaluated during Expand and frozen into literals.
+for k, v in local.tags {
+  tag {
+    name  = k
+    value = v
+  }
+}
+
+# Single-iterator form. Emits one `member` block per list item.
+for item in local.items {
+  member {
+    id = item.id ?? "unknown"
+  }
+}
+
+# --- native if + for nested in a block ---
+# Expand walks nested bodies too.
+service "demo" {
+  if local.env == "prod" {
+    tier = "high"
+  } else {
+    tier = "low"
+  }
+
+  for k, v in local.tags {
+    tag {
+      name  = k
+      value = v
+    }
+  }
+}

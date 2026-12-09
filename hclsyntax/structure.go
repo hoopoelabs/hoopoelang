@@ -31,6 +31,8 @@ func (b *Block) AsHCLBlock() *hcl.Block {
 type Body struct {
 	Attributes Attributes
 	Blocks     Blocks
+	IfBlocks   IfBlocks
+	ForBlocks  ForBlocks
 
 	// These are used with PartialContent to produce a "remaining items"
 	// body to return. They are nil on all bodies fresh out of the parser.
@@ -47,6 +49,8 @@ var _ hcl.Body = &Body{}
 func (b *Body) walkChildNodes(w internalWalkFunc) {
 	w(b.Attributes)
 	w(b.Blocks)
+	w(b.IfBlocks)
+	w(b.ForBlocks)
 }
 
 func (b *Body) Range() hcl.Range {
@@ -118,6 +122,23 @@ func (b *Body) Content(schema *hcl.BodySchema) (*hcl.BodyContent, hcl.Diagnostic
 				Subject:  &block.TypeRange,
 			})
 		}
+	}
+
+	for _, ib := range b.IfBlocks {
+		diags = append(diags, &hcl.Diagnostic{
+			Severity: hcl.DiagError,
+			Summary:  "Unexpanded if block",
+			Detail:   "Native if blocks must be expanded before decoding; call hclsyntax.Expand.",
+			Subject:  ib.IfRange.Ptr(),
+		})
+	}
+	for _, fb := range b.ForBlocks {
+		diags = append(diags, &hcl.Diagnostic{
+			Severity: hcl.DiagError,
+			Summary:  "Unexpanded for block",
+			Detail:   "Native for blocks must be expanded before decoding; call hclsyntax.Expand.",
+			Subject:  fb.ForRange.Ptr(),
+		})
 	}
 
 	return content, diags
@@ -229,6 +250,8 @@ func (b *Body) PartialContent(schema *hcl.BodySchema) (*hcl.BodyContent, hcl.Bod
 	remain := &Body{
 		Attributes: b.Attributes,
 		Blocks:     b.Blocks,
+		IfBlocks:   b.IfBlocks,
+		ForBlocks:  b.ForBlocks,
 
 		hiddenAttrs:  hiddenAttrs,
 		hiddenBlocks: hiddenBlocks,
@@ -266,6 +289,22 @@ func (b *Body) JustAttributes() (hcl.Attributes, hcl.Diagnostics) {
 		// we will continue processing anyway, and return the attributes
 		// we are able to find so that certain analyses can still be done
 		// in the face of errors.
+	}
+	if len(b.IfBlocks) > 0 {
+		diags = append(diags, &hcl.Diagnostic{
+			Severity: hcl.DiagError,
+			Summary:  "Unexpected if block",
+			Detail:   "Native if blocks are not allowed here. Call hclsyntax.Expand first if this body may contain them.",
+			Subject:  b.IfBlocks[0].IfRange.Ptr(),
+		})
+	}
+	if len(b.ForBlocks) > 0 {
+		diags = append(diags, &hcl.Diagnostic{
+			Severity: hcl.DiagError,
+			Summary:  "Unexpected for block",
+			Detail:   "Native for blocks are not allowed here. Call hclsyntax.Expand first if this body may contain them.",
+			Subject:  b.ForBlocks[0].ForRange.Ptr(),
+		})
 	}
 
 	if b.Attributes == nil {
@@ -391,6 +430,87 @@ func (b *Block) walkChildNodes(w internalWalkFunc) {
 
 func (b *Block) Range() hcl.Range {
 	return hcl.RangeBetween(b.TypeRange, b.CloseBraceRange)
+}
+
+// IfBlocks is the list of nested if blocks within a body.
+type IfBlocks []*IfBlock
+
+func (ibs IfBlocks) walkChildNodes(w internalWalkFunc) {
+	for _, ib := range ibs {
+		w(ib)
+	}
+}
+
+func (ibs IfBlocks) Range() hcl.Range {
+	if len(ibs) > 0 {
+		return ibs[0].Range()
+	}
+	return hcl.Range{
+		Filename: "<unknown>",
+	}
+}
+
+// IfBlock represents a native if/else conditional block.
+type IfBlock struct {
+	Condition Expression
+	Body      *Body
+	Else      *Body // Optional else / else-if body
+
+	IfRange   hcl.Range
+	ElseRange *hcl.Range
+}
+
+func (b *IfBlock) walkChildNodes(w internalWalkFunc) {
+	w(b.Condition)
+	w(b.Body)
+	if b.Else != nil {
+		w(b.Else)
+	}
+}
+
+func (b *IfBlock) Range() hcl.Range {
+	end := b.Body.EndRange
+	if b.Else != nil {
+		end = b.Else.EndRange
+	}
+	return hcl.RangeBetween(b.IfRange, end)
+}
+
+// ForBlocks is the list of nested for blocks within a body.
+type ForBlocks []*ForBlock
+
+func (fbs ForBlocks) walkChildNodes(w internalWalkFunc) {
+	for _, fb := range fbs {
+		w(fb)
+	}
+}
+
+func (fbs ForBlocks) Range() hcl.Range {
+	if len(fbs) > 0 {
+		return fbs[0].Range()
+	}
+	return hcl.Range{
+		Filename: "<unknown>",
+	}
+}
+
+// ForBlock represents a native for loop block.
+type ForBlock struct {
+	KeyVar   string
+	ValVar   string
+	CollExpr Expression
+	Body     *Body
+
+	ForRange hcl.Range
+}
+
+func (b *ForBlock) walkChildNodes(w internalWalkFunc) {
+	w(b.CollExpr)
+	w(b.Body)
+}
+
+func (b *ForBlock) Range() hcl.Range {
+	return hcl.RangeBetween(b.ForRange, b.Body.EndRange)
 }
 
 func (b *Block) DefRange() hcl.Range {

@@ -44,11 +44,19 @@ func (e *LiteralValueExpr) Functions() []hcl.Traversal {
 	return Functions(e)
 }
 
+func (e *NullCoalesceExpr) Functions() []hcl.Traversal {
+	return Functions(e)
+}
+
 func (e *ObjectConsExpr) Functions() []hcl.Traversal {
 	return Functions(e)
 }
 
 func (e *ObjectConsKeyExpr) Functions() []hcl.Traversal {
+	return Functions(e)
+}
+
+func (e *OptionalTraversalExpr) Functions() []hcl.Traversal {
 	return Functions(e)
 }
 

@@ -54,6 +54,8 @@ func scanTokens(data []byte, filename string, start hcl.Pos, mode scanMode) []To
         LessThanEqual = "<=";
         LogicalAnd = "&&";
         LogicalOr = "||";
+        NullCoalesce = "??";
+        QuestionDot = "?.";
 
         DoubleColon = "::";
         Ellipsis = "...";
@@ -297,6 +299,8 @@ func scanTokens(data []byte, filename string, start hcl.Pos, mode scanMode) []To
             LessThanEqual    => { token(TokenLessThanEq); };
             LogicalAnd       => { token(TokenAnd); };
             LogicalOr        => { token(TokenOr); };
+            NullCoalesce     => { token(TokenQuestionQuestion); };
+            QuestionDot      => { token(TokenQuestionDot); };
             DoubleColon      => { token(TokenDoubleColon); };
             Ellipsis         => { token(TokenEllipsis); };
             FatArrow         => { token(TokenFatArrow); };
