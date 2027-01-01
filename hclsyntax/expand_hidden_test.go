@@ -1,4 +1,4 @@
-// Copyright IBM Corp. 2014, 2026
+// Copyright (c) Hoopoe Labs
 // SPDX-License-Identifier: MPL-2.0
 
 package hclsyntax
