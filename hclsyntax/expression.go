@@ -1085,7 +1085,7 @@ func (e *NullCoalesceExpr) Value(ctx *hcl.EvalContext) (cty.Value, hcl.Diagnosti
 			rhsUnmarked, rhsMarks := rhs.Unmark()
 			if convs[0] != nil {
 				var err error
-				lhsUnmarked, err = convs[0](lhsUnmarked)
+				_, err = convs[0](lhsUnmarked)
 				if err != nil {
 					return cty.UnknownVal(resultType).WithMarks(lhsMarks, rhsMarks), diags
 				}
