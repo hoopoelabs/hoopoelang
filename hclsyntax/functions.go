@@ -9,6 +9,7 @@ import (
 
 func Functions(expr Expression) []hcl.Traversal {
 	walker := make(fnWalker, 0)
+	//nolint:errcheck // FIXME: Propogate diagnostics/errors upward.
 	Walk(expr, &walker)
 	return walker
 }

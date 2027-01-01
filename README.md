@@ -1,4 +1,6 @@
-# HCL
+# HoopoeLang
+
+HoopoeLang is a fork of [OpenTofu's HCL](https://github.com/opentofu/hcl), which is a fork of [HashiCorp HCL](https://github.com/hashicorp/hcl). It remains compatible with HCL 2 and keeps the Go import path `github.com/hashicorp/hcl/v2` so existing callers can consume it through a module replacement. IBM, HashiCorp, and OpenTofu copyright notices are retained. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 HCL is a toolkit for creating structured configuration languages that are
 both human- and machine-friendly, for use with command-line tools.

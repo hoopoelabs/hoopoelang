@@ -1,0 +1,17 @@
+HoopoeLang
+Copyright (c) Hoopoe Labs
+
+This product is a fork of OpenTofu HCL, which is a fork of HashiCorp HCL.
+
+Copyright notices for inherited work are retained in LICENSE and in the
+source file headers, including:
+
+  Copyright IBM Corp. 2014, 2026
+  Copyright (c) The OpenTofu Authors
+  Copyright (c) 2024 HashiCorp, Inc.
+
+HoopoeLang is licensed under the Mozilla Public License, version 2.0.
+See LICENSE for the full license text.
+
+HCL is associated with HashiCorp. HoopoeLang is an independent fork and is
+not affiliated with or endorsed by HashiCorp or the OpenTofu project.

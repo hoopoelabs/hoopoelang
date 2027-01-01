@@ -8,10 +8,11 @@ vetcheck:
 	go vet ./...
 
 copyrightcheck:
-	go run github.com/hashicorp/copywrite@latest headers --plan
+	"$(CURDIR)/scripts/copyrightcheck.sh"
 
 copyrightfix:
-	go run github.com/hashicorp/copywrite@latest headers
+	@echo "Copyright headers are preserved as-is. Add a notice manually; do not rewrite existing holders."
+	@"$(CURDIR)/scripts/copyrightcheck.sh"
 
 check: copyrightcheck vetcheck fmtcheck
 

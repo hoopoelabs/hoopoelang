@@ -1,3 +1,6 @@
+# Copyright (c) Hoopoe Labs
+# SPDX-License-Identifier: MPL-2.0
+#
 # HoopoeLang syntax demo matching branch `hoopoelang` implementation.
 #
 # Expression features (no Expand needed):

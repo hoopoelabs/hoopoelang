@@ -1,4 +1,4 @@
-// Copyright IBM Corp. 2014, 2026
+// Copyright (c) Hoopoe Labs
 // SPDX-License-Identifier: MPL-2.0
 
 package hclsyntax
@@ -94,11 +94,24 @@ func expandNativeBody(b *Body, ctx *hcl.EvalContext, settings expandSettings) (*
 	}
 
 	return &Body{
-		Attributes: attrs,
-		Blocks:     blocks,
-		SrcRange:   b.SrcRange,
-		EndRange:   b.EndRange,
+		Attributes:   attrs,
+		Blocks:       blocks,
+		hiddenAttrs:  copyHidden(b.hiddenAttrs),
+		hiddenBlocks: copyHidden(b.hiddenBlocks),
+		SrcRange:     b.SrcRange,
+		EndRange:     b.EndRange,
 	}, diags
+}
+
+func copyHidden(in map[string]struct{}) map[string]struct{} {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]struct{}, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
 }
 
 func selectIfBranch(ib *IfBlock, ctx *hcl.EvalContext) (*Body, hcl.Diagnostics) {
